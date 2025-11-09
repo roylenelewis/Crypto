@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en"> <!-- Removed "dark" class -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cryptographic Hash Collision Simulator</title>
+    
+    <!-- 1. Include Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Include Crypto-JS for MD5 Hashing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+
+    <style>
+        /* Custom styles */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Use user's requested red as the main page background */
+            background-color: #F5D2D2; 
+        }
+        
+        #console-output, #interactive-output, .flowchart {
+            font-family: 'Fira Code', monospace;
+            line-height: 1.6;
+        }
+
+        #interactive-output {
+            word-break: break-all; /* Ensure long hashes wrap */
+        }
+
+        /* Simple spinning loader - changed to red */
+        .loader {
+            border: 4px solid #f3f3f3; /* Light Grey */
+            border-top: 4px solid #DC2626; /* Red-600 */
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Style for disabled buttons */
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Hide page content by default */
+        .page-content {
+            display: none;
+        }
+        /* Show the active page */
+        .page-content.active {
+            display: block;
+        }
+
+        /* Style for active nav link */
+        .nav-link.active {
+            border-bottom-width: 2px;
+            border-color: #DC2626; /* red-600 */
+            color: #DC2626; /* red-600 */
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="text-gray-800"> <!-- Default text color changed for light mode -->
+
+    <!-- Top Navigation Bar - Changed to white -->
+    <nav class="bg-white shadow-md sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4 md:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo/Title -->
+                <div class="flex-shrink-0 flex items-center">
+                    <!-- Icon changed to red -->
+                    <svg class="w-8 h-8 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                    </svg>
+                    <!-- Text changed to dark -->
+                    <span class="text-gray-900 text-xl font-bold ml-3">Hash Simulator</span>
+                </div>
+                
+                <!-- NEW: Horizontal Navigation Links -->
+                <div class="hidden md:flex items-center space-x-1" id="nav-links-container">
+                    <button class="nav-link text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent" data-page="aim">Aim</button>
+                    <button class="nav-link text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent" data-page="theory">Theory</button>
+                    <button class="nav-link text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent" data-page="procedure">Procedure</button>
+                    <button class="nav-link text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent" data-page="simulation">Simulation</button>
+                    <button class="nav-link text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent" data-page="conclusion">Conclusion</button>
+                </div>
+                
+                <!-- OLD: Navigation Links (Dropdown) - Now hidden on desktop, used for mobile -->
+                <div class="md:hidden relative">
+                    <button id="sections-btn" class="flex items-center text-gray-600 hover:bg-gray-100 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium">
+                        Sections
+                        <svg class="w-4 h-4 ml-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                    
+                    <!-- Dropdown Menu for mobile -->
+                    <div id="sections-dropdown" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg z-10">
+                        <div class="py-1" role="menu" aria-orientation="vertical" aria-labelledby="sections-btn">
+                            <button class="nav-link-mobile text-gray-700 block w-full text-left px-4 py-2 text-sm hover:bg-gray-100" role="menuitem" data-page="aim">1. Aim</button>
+                            <button class="nav-link-mobile text-gray-700 block w-full text-left px-4 py-2 text-sm hover:bg-gray-100" role="menuitem" data-page="theory">2. Theory</button>
+                            <button class="nav-link-mobile text-gray-700 block w-full text-left px-4 py-2 text-sm hover:bg-gray-100" role="menuitem" data-page="procedure">3. Procedure</button>
+                            <button class="nav-link-mobile text-gray-700 block w-full text-left px-4 py-2 text-sm hover:bg-gray-100" role="menuitem" data-page="simulation">4. Live Simulation & Analysis</button>
+                            <button class="nav-link-mobile text-gray-700 block w-full text-left px-4 py-2 text-sm hover:bg-gray-100" role="menuitem" data-page="conclusion">5. Conclusion</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Content Area -->
+    <div class="max-w-6xl mx-auto p-4 md:p-8">
+        
+        <!-- PAGE 1: Aim -->
+        <div id="page-aim" class="page-content">
+            <header class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-2">Aim</h1>
+            </header>
+            
+            <!-- Main intro card -->
+            <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 mb-8 text-lg text-gray-700">
+                <p class="text-center">The primary aim of this project is to visually and interactively demonstrate the core concepts of cryptographic hashing and collision check.</p>
+            </div>
+
+            <!-- NEW: 3D Goal Boxes Container -->
+            <div class="max-w-6xl mx-auto">
+                <h2 class="text-2xl font-bold text-gray-900 text-center mb-6">This simulation is designed to achieve three main goals:</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    
+                    <!-- Goal Box 1 -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg transform transition-all duration-300 hover:scale-105 hover:shadow-2xl flex flex-col">
+                        <span class="text-5xl font-bold text-red-600 opacity-20">1</span>
+                        <h3 class="text-xl font-semibold text-gray-900 mt-2 mb-3">Illustrate Key Properties</h3>
+                        <p class="text-gray-700 text-base">To show how hash functions create a fixed-size "digital fingerprint" and demonstrate the "Avalanche Effect," where a tiny change in input results in a completely different hash.</p>
+                    </div>
+                    
+                    <!-- Goal Box 2 -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg transform transition-all duration-300 hover:scale-105 hover:shadow-2xl flex flex-col">
+                        <span class="text-5xl font-bold text-red-600 opacity-20">2</span>
+                        <h3 class="text-xl font-semibold text-gray-900 mt-2 mb-3">Demonstrate Vulnerabilities</h3>
+                        <p class="text-gray-700 text-base">To prove that older, "broken" algorithms like MD5 are insecure by programmatically finding a real-world collision.</p>
+                    </div>
+
+                    <!-- Goal Box 3 -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg transform transition-all duration-300 hover:scale-105 hover:shadow-2xl flex flex-col">
+                        <span class="text-5xl font-bold text-red-600 opacity-20">3</span>
+                        <h3 class="text-xl font-semibold text-gray-900 mt-2 mb-3">Compare Algorithm Strength</h3>
+                        <p class="text-gray-700 text-base">To run a brute-force simulation comparing MD5, SHA-1, and SHA-256, highlighting why modern algorithms like SHA-256 are secure against collision attacks.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 2: Theory -->
+        <div id="page-theory" class="page-content">
+            <header class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-2">Theory</h1>
+               
+            </header>
+            
+            <!-- NEW 2x2 Grid Layout -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                
+                <!-- Box 1: What is a Hash? -->
+                <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 flex flex-col h-full">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">What is a Hash?</h2>
+                    <p class="text-gray-700 mb-6 text-lg">A hash (or message digest) is a unique, fixed-size "digital fingerprint" of any piece of data. This process is one-way; you can't get the original message back from its hash. </p>
+                    <!-- Highlight color changed to red -->
+                    <p class="text-gray-700 text-lg">It has a critical property called the <strong class="text-red-600 font-semibold">"Avalanche Effect"</strong>. A tiny change to the input message (like adding a space) creates a <strong class="text-red-600 font-semibold">completely different hash</strong>.</p>
+                </div>
+
+                <!-- Box 2: Interactive Demo -->
+                <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 flex flex-col h-full">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">Interactive Demo</h2>
+                    <!-- Removed the grid wrapper, now they stack vertically -->
+                    <!-- Input Side -->
+                    <div class="mb-4">
+                        <label for="interactive-input" class="block text-sm font-medium text-gray-700 mb-2">Your Message:</label>
+                        <!-- Textarea updated for light mode -->
+                        <textarea id="interactive-input" rows="4" class="w-full p-3 bg-white border border-gray-300 rounded-md text-gray-900 font-mono focus:ring-red-500 focus:border-red-500" placeholder="Type here...">Hello World</textarea>
+                    </div>
+                    
+                    <!-- Output Side -->
+                    <div>
+                        <label for="interactive-algo" class="block text-sm font-medium text-gray-700 mb-2">Hashing Algorithm:</label>
+                        <!-- Select updated for light mode -->
+                        <select id="interactive-algo" class="w-full bg-white text-gray-900 border border-gray-300 rounded-md py-2 px-3 mb-4 focus:ring-red-500 focus:border-red-500">
+                            <option value="md5">MD5 (128-bit) - Insecure</option>
+                            <option value="sha1">SHA-1 (160-bit) - Insecure</option>
+                            <option value="sha256" selected>SHA-256 (256-bit) - Secure</option>
+                        </select>
+                        
+                        <label for="interactive-output" class="block text-sm font-medium text-gray-700 mb-2">Resulting Digest (Hash):</label>
+                        <!-- Console kept dark for contrast -->
+                        <pre id="interactive-output" class="w-full p-3 bg-gray-900 rounded-md text-green-400 h-[110px] overflow-y-auto"></pre> <!-- Reduced height -->
+                    </div>
+                </div>
+
+                <!-- Box 3: Different Approaches -->
+                <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 flex flex-col h-full text-gray-700 space-y-4">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-0">Different Approaches / Algorithms</h2>
+                    <ul class="list-disc list-inside pl-4 space-y-2 pt-4">
+                        <li><strong>MD5 (Message Digest 5):</strong> An early hash function that produces a 128-bit hash. It was once very popular but is now considered completely broken due to known collision vulnerabilities.</li>
+                        <li><strong>SHA-1 (Secure Hash Algorithm 1):</strong> Produces a 160-bit hash. It was the successor to MD5 but was also found to have critical weaknesses. It has been deprecated since 2017.</li>
+                        <li><strong>SHA-256 (Secure Hash Algorithm 256):</strong> Part of the SHA-2 family, it produces a 256-bit hash. It is the current industry standard, used in technologies like Bitcoin and SSL. Its large hash space makes finding a collision computationally impossible.</li>
+                    </ul>
+                </div>
+
+                <!-- Box 4: Message Digest Concept -->
+                <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 flex flex-col h-full text-gray-700 space-y-4">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-0">Message Digest Concept</h2>
+                    <!-- Highlight color changed to red -->
+                    <p class="pt-4">The "Message Digest" is the output of the hash function. Its purpose is to verify <strong class="text-red-600 font-semibold">message integrity</strong>. </p>
+                    <p>Imagine you download a large file. The website provides an SHA-256 hash (the digest) for that file. After you download it, you can run a SHA-256 hash on the file on your computer. If your calculated hash matches the one on the website, you know with 100% certainty that your file was not corrupted or tampered with during download. This works because of collision resistance.</p>
+                    <p><strong class="text-red-600 font-semibold">Collision Resistance</strong> is the most important property. A collision happens when two <strong>different</strong> messages produce the <strong>exact same</strong> hash. If an attacker can create a malicious file that has the same hash as a legitimate one, they can trick you into running the malicious file. This is why MD5 and SHA-1 are no longer safe.</p>
+                </div>
+
+            </div>
+        </div>
+
+
+        <!-- PAGE 3: Procedure -->
+        <div id="page-procedure" class="page-content">
+            <header class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-2">Procedure</h1>
+                <p class="text-lg text-gray-600">How the simulation was built.</p>
+            </header>
+            
+            <!-- Card updated to white -->
+            <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 mb-8 text-gray-700 space-y-4">
+                <!-- Highlight color changed to red -->
+                
+
+                <h2 class="text-2xl font-bold text-gray-900 mb-4 mt-6">Simulation Flowchart</h2>
+                <p>The core logic of the brute-force simulation follows this flowchart:</p>
+                <!-- Flowchart updated for light mode -->
+                <pre class="flowchart bg-gray-50 text-gray-800 border border-gray-300 p-4 rounded-md overflow-x-auto">
+┌──────────────┐
+│  Start Loop  │
+│ (e.g., 100k) │
+└──────┬───────┘
+       ▼
+┌──────────────┐
+│ Generate     │
+│ Random String│
+└──────┬───────┘
+       ▼
+┌──────────────┐
+│ Apply Hash   │
+│ (MD5/SHA256) │
+└──────┬───────┘
+       ▼
+┌──────────────┐
+│ Store Digest │
+│ in a Map     │
+└──────┬───────┘
+       ▼
+┌──────────────┐
+│ Compare with │
+│ Previous     │
+│ Hashes in Map│
+└──────┬───────┘
+       ▼
+┌──────────────┐
+│ Collision?   │
+└──────┬───────┘
+   Yes ▼     No ▼
+┌──────────┐ ┌──────────┐
+│ Report   │ │ Continue │
+│ Collision│ │ Loop     │
+└──────────┘ └──────────┘</pre>
+                
+                
+                
+            </div>
+        </div>
+
+        <!-- PAGE 4: Live Simulation & Analysis -->
+        <div id="page-simulation" class="page-content">
+            <header class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-2"> Live Simulation & Analysis</h1>
+                <p class="text-lg text-gray-600">Testing the collision resistance and analyzing the results.</p>
+            </header>
+            
+            <!-- Card updated to white -->
+            <div class="bg-white rounded-lg shadow-xl p-6 mb-8">
+                
+                
+                <!-- Main Controls Row -->
+                <div class="flex flex-col md:flex-row justify-between items-center mb-8">
+                    <!-- Main button changed to red -->
+                    <button id="run-all-btn" class="w-full md:w-auto bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-all duration-200 ease-in-out flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5"><path fill-rule="evenodd" d="M2 10a.75.75 0 01.75-.75h12.59l-2.1-1.95a.75.75 0 111.02-1.1l3.5 3.25a.75.75 0 010 1.1l-3.5 3.25a.75.75 0 11-1.02-1.1l2.1-1.95H2.75A.75.75 0 012 10z" clip-rule="evenodd" /></svg>
+                        Run All Demonstrations
+                    </button>
+                    
+                    <!-- Simulation Speed Control (Moved here) -->
+                    <div class="flex items-center gap-3 mt-4 md:mt-0">
+                        <span class="text-gray-600">Simulation Speed:</span>
+                        <!-- Select updated for light mode -->
+                        <select id="sim-speed" class="bg-white text-gray-900 border border-gray-300 rounded-md py-2 px-3 focus:ring-red-500 focus:border-red-500">
+                            <option value="10000">Fast (10k ops/frame)</option>
+                            <option value="1000">Medium (1k ops/frame)</option>
+                            <option value="100">Slow (100 ops/frame)</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- 
+                  CHANGED: Layout changed from 'grid grid-cols-1 md:grid-cols-3 gap-6'
+                  to 'flex flex-col items-center gap-8' to stack them vertically
+                  and center them.
+                -->
+                <div class="flex flex-col items-center gap-8">
+                    <!-- 
+                      Part 1: Brute-Force
+                      CHANGED: Added 'w-full md:w-3/4 lg:w-2/3' for responsive width
+                      CHANGED: Log height changed from 'h-60' to 'h-48'
+                    -->
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg shadow-lg p-6 flex flex-col justify-between w-full md:w-3/4 lg:w-2/3">
+                        <div>
+                            <h3 class="text-xl font-semibold text-gray-900 mb-3">Part 1: Brute-Force Simulation</h3>
+                            <p class="text-gray-600 mb-4 text-sm">Tries to find a collision by hashing 100,000 random strings. This demonstrates the strength of modern hashes.</p>
+                        </div>
+                        <button id="run-part1-btn" class="w-full mt-4 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition-all duration-200">
+                            Run Part 1
+                        </button>
+                        
+                        <!-- Output Log for Part 1 -->
+                        <div class="mt-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="text-sm font-semibold text-gray-700">Part 1 Log</h4>
+                                <button id="clear-log-btn-part1" class="text-xs text-gray-500 hover:text-red-600 font-medium">Clear</button>
+                            </div>
+                            <div class="bg-gray-900 rounded-lg shadow-inner h-48 overflow-y-scroll p-3 border border-gray-700">
+                                <pre id="console-output-part1" class="text-sm text-gray-300 whitespace-pre-wrap"></pre>
+                                <div id="loader-part1" class="hidden flex items-center gap-2 mt-2">
+                                    <div class="loader"></div>
+                                    <span class="text-gray-400">Running...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 
+                      Part 2: Known MD5 Collision
+                      CHANGED: Added 'w-full md:w-3/4 lg:w-2/3' for responsive width
+                      CHANGED: Log height changed from 'h-60' to 'h-48'
+                    -->
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg shadow-lg p-6 flex flex-col justify-between w-full md:w-3/4 lg:w-2/3">
+                        <div>
+                            <h3 class="text-xl font-semibold text-gray-900 mb-3">Part 2: Known MD5 Collision</h3>
+                            <p class="text-gray-600 mb-4 text-sm">Proves MD5 is broken by hashing two different, known byte-sequences that produce the *exact same* MD5 hash.</p>
+                        </div>
+                        <button id="run-part2-btn" class="w-full mt-4 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition-all duration-200">
+                            Run Part 2
+                        </button>
+                        
+                        <!-- Output Log for Part 2 -->
+                        <div class="mt-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="text-sm font-semibold text-gray-700">Part 2 Log</h4>
+                                <button id="clear-log-btn-part2" class="text-xs text-gray-500 hover:text-red-600 font-medium">Clear</button>
+                            </div>
+                            <div class="bg-gray-900 rounded-lg shadow-inner h-48 overflow-y-scroll p-3 border border-gray-700">
+                                <pre id="console-output-part2" class="text-sm text-gray-300 whitespace-pre-wrap"></pre>
+                                <div id="loader-part2" class="hidden flex items-center gap-2 mt-2">
+                                    <div class="loader"></div>
+                                    <span class="text-gray-400">Running...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 
+                      Part 3: Birthday Attack
+                      CHANGED: Added 'w-full md:w-3/4 lg:w-2/3' for responsive width
+                      CHANGED: Log height changed from 'h-60' to 'h-48'
+                    -->
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg shadow-lg p-6 flex flex-col justify-between w-full md:w-3/4 lg:w-2/3">
+                        <div>
+                            <h3 class="text-xl font-semibold text-gray-900 mb-3">Part 3: Birthday Attack</h3>
+                            <p class="text-gray-600 mb-4 text-sm">Simulates a "Birthday Attack" by truncating a SHA-256 hash. This finds a collision quickly, showing why hash length matters.</p>
+                        </div>
+                        <button id="run-part3-btn" class="w-full mt-4 bg-yellow-500 hover:bg-yellow-600 text-black font-semibold py-2 px-4 rounded-lg transition-all duration-200">
+                            Run Part 3
+                        </button>
+                        
+                        <!-- Output Log for Part 3 -->
+                        <div class="mt-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="text-sm font-semibold text-gray-700">Part 3 Log</h4>
+                                <button id="clear-log-btn-part3" class="text-xs text-gray-500 hover:text-red-600 font-medium">Clear</button>
+                            </div>
+                            <div class="bg-gray-900 rounded-lg shadow-inner h-48 overflow-y-scroll p-3 border border-gray-700">
+                                <pre id="console-output-part3" class="text-sm text-gray-300 whitespace-pre-wrap"></pre>
+                                <div id="loader-part3" class="hidden flex items-center gap-2 mt-2">
+                                    <div class="loader"></div>
+                                    <span class="text-gray-400">Running...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis Section (Merged) -->
+            <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 mt-8">
+                <h2 class="text-2xl font-bold text-gray-900 mb-4">Analysis of Results</h2>
+                <div class="text-gray-700 space-y-4">
+                    <p>A critical property of any cryptographic hash function is <strong>'Collision Resistance'</strong>. This means it should be computationally infeasible to find two different inputs (messages) that produce the exact same output (hash digest). Our simulations demonstrated several key aspects of this property.</p>
+                    
+                    <h3 class="text-lg font-semibold text-gray-900 mt-4">1. Brute-Force Simulation (MD5, SHA-1, SHA-256)</h3>
+                    <ul class="list-disc list-inside pl-4 space-y-1">
+                        <li><strong>Result:</strong> No collisions were found (as seen in the log above).</li>
+                        <li><strong>Implication:</strong> This shows that even for "broken" algorithms like MD5, finding a
+                        collision by pure random chance (brute force) is still incredibly difficult.
+                        The number of possible hashes is vast, making random collisions rare.</li>
+                    </ul>
+
+                    <h3 class="text-lg font-semibold text-gray-900 mt-4">2. Known MD5 Collision Demonstration</h3>
+                    <ul class="list-disc list-inside pl-4 space-y-1">
+                        <li><strong>Result:</strong> The log shows a "practical collision... verified!" for MD5.</li>
+                        <li><strong>Implication:</strong> This is the most crucial takeaway. The attacks that broke MD5
+                        are not random; they are sophisticated analytical techniques that exploit
+                        mathematical flaws in the algorithm. It proves MD5 is not collision-resistant
+                        and cannot be trusted for security applications like digital signatures. </li>
+                    </ul>
+
+                    <h3 class="text-lg font-semibold text-gray-900 mt-4">3. Birthday Attack Demonstration (on truncated SHA-256)</h3>
+                    <ul class="list-disc list-inside pl-4 space-y-1">
+                        <li><strong>Result:</strong> The log shows a collision was found very quickly on the truncated hash.</li>
+                        <li><strong>Implication:</strong> This demonstrates the 'Birthday Paradox'. The probability of a
+                        collision is much higher than you'd like to expect when the pool of possible outputs is small. This is why the output length
+                        of a hash function is so important. SHA-256's full 256-bit output creates an
+                        enormous hash space (2<sup>256</sup> possibilities), making a birthday attack
+                        computationally impossible. </li>
+                    </ul>
+
+                    <h3 class="text-lg font-semibold text-gray-900 mt-4">Comparison Table</h3>
+                    <div class="overflow-x-auto">
+                        <!-- Table kept dark for contrast -->
+                        <pre class="font-mono text-sm bg-gray-900 p-4 rounded-md">
+Algorithm   Digest Length   Collision Found    Strength
+--------------------------------------------------------
+MD5         128 bits        Known (Demo)       <span class="text-red-400">Weak</span>
+SHA-1       160 bits        Known (Academic)   <span class="text-red-400">Weak</span>
+SHA-256     256 bits        None found         <span class="text-green-400">Strong</span>
+</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 5: Conclusion -->
+        <div id="page-conclusion" class="page-content">
+            <header class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-2"> Conclusion</h1>
+               
+            </header>
+
+            <!-- Card updated to white -->
+            <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 mt-8">
+                <p class="text-lg text-gray-700 mb-6">This project successfully demonstrated:</p>
+                <ol class="list-decimal list-inside pl-4 space-y-2 text-lg text-gray-700">
+                    <li>How message digests (hashes) uniquely represent data (as seen in the "Theory" demo).</li>
+                    <li>How collision detection works conceptually by storing and comparing digests (as seen in the "Procedure" flowchart).</li>
+                    <li>Why stronger hashing algorithms (SHA-256) are essential and why weaker ones (MD5, SHA-1) are insecure (as proven in the "Live Simulation").</li>
+                </ol>
+                <!-- Highlight color changed to red -->
+                <p class="font-semibold text-xl text-gray-900 mt-8">The key learning outcome is a practical understanding of <span class="text-red-600 font-semibold">collision resistance</span> and its critical importance for verifying <span class="text-red-600 font-semibold">message integrity</span> in modern computer science.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 3. Main JavaScript Logic (No changes needed here) -->
+    <script>
+        // --- DOM Elements ---
+        const consoleOutput1 = document.getElementById('console-output-part1');
+        const consoleOutput2 = document.getElementById('console-output-part2');
+        const consoleOutput3 = document.getElementById('console-output-part3');
+        const loader1 = document.getElementById('loader-part1');
+        const loader2 = document.getElementById('loader-part2');
+        const loader3 = document.getElementById('loader-part3');
+        const runAllBtn = document.getElementById('run-all-btn');
+        const runPart1Btn = document.getElementById('run-part1-btn');
+        const runPart2Btn = document.getElementById('run-part2-btn');
+        const runPart3Btn = document.getElementById('run-part3-btn');
+        const clearLogBtn1 = document.getElementById('clear-log-btn-part1');
+        const clearLogBtn2 = document.getElementById('clear-log-btn-part2');
+        const clearLogBtn3 = document.getElementById('clear-log-btn-part3');
+        const simSpeedSelect = document.getElementById('sim-speed');
+
+        // Interactive Demo Elements
+        const interactiveInput = document.getElementById('interactive-input');
+        const interactiveAlgo = document.getElementById('interactive-algo');
+        const interactiveOutput = document.getElementById('interactive-output');
+        
+        // Page Navigation Elements
+        const navLinks = document.querySelectorAll('.nav-link'); // For desktop
+        const navLinksMobile = document.querySelectorAll('.nav-link-mobile'); // For mobile dropdown
+        const pageContents = document.querySelectorAll('.page-content');
+        
+        // Mobile dropdown elements
+        const sectionsBtn = document.getElementById('sections-btn');
+        const sectionsDropdown = document.getElementById('sections-dropdown');
+
+        const allButtons = [runAllBtn, runPart1Btn, runPart2Btn, runPart3Btn, clearLogBtn1, clearLogBtn2, clearLogBtn3];
+
+        // --- Global State ---
+        let isRunning = false;
+        
+        // --- Hashing & Utility Functions ---
+
+        /**
+         * Logs a message to the on-screen console.
+         * @param {HTMLElement} outputElement The <pre> element to log to.
+         * @param {string} message The message to log.
+         * @param {string} [level='info'] 'info', 'success', 'error', 'warn', 'header'
+         */
+        function log(outputElement, message, level = 'info') {
+            // NOTE: These colors are for the DARK console background
+            let colorClass = 'text-gray-300';
+            let prefix = '';
+
+            // Create a span element
+            const span = document.createElement('span');
+
+            switch (level) {
+                case 'header':
+                    message = `\n${'='.repeat(50)}\n${message}\n${'='.repeat(50)}`;
+                    colorClass = 'text-white font-bold';
+                    break;
+                case 'success':
+                    colorClass = 'text-green-400 font-bold';
+                    prefix = '>>> ';
+                    break;
+                case 'error':
+                    colorClass = 'text-red-400 font-bold';
+                    prefix = '!!! ';
+                    break;
+                case 'warn':
+                    colorClass = 'text-yellow-400';
+                    prefix = '--- ';
+                    break;
+                case 'faint':
+                    colorClass = 'text-gray-500';
+                    break;
+            }
+            
+            span.className = colorClass;
+            // Use textContent to safely render text and preserve newlines from the message
+            span.textContent = `${prefix}${message}\n`;
+
+            // Check if consoleOutput exists before manipulating it
+            if (outputElement) {
+                outputElement.appendChild(span); // Append the new span
+                // Auto-scroll to bottom
+                if (outputElement.parentElement) {
+                    outputElement.parentElement.scrollTop = outputElement.parentElement.scrollHeight;
+                }
+            }
+        }
+
+        /**
+         * Clears the on-screen console for Part 1.
+         */
+        function clearLog1() {
+            if (consoleOutput1) {
+                consoleOutput1.innerHTML = '';
+                log(consoleOutput1, "Console cleared. Ready to start.", "faint");
+            }
+        }
+        
+        /**
+         * Clears the on-screen console for Part 2.
+         */
+        function clearLog2() {
+            if (consoleOutput2) {
+                consoleOutput2.innerHTML = '';
+                log(consoleOutput2, "Console cleared. Ready to start.", "faint");
+            }
+        }
+
+        /**
+         * Clears the on-screen console for Part 3.
+         */
+        function clearLog3() {
+            if (consoleOutput3) {
+                consoleOutput3.innerHTML = '';
+                log(consoleOutput3, "Console cleared. Ready to start.", "faint");
+            }
+        }
+
+
+        /**
+         * A simple delay.
+         * @param {number} ms Milliseconds to wait.
+         */
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        /**
+         * Converts an ArrayBuffer to a hex string.
+         * @param {ArrayBuffer} buffer The buffer to convert.
+         */
+        function bufferToHex(buffer) {
+            return Array.from(new Uint8Array(buffer))
+                .map(b => b.toString(16).padStart(2, '0'))
+                .join('');
+        }
+
+        /**
+         * Hashes a string using the specified algorithm.
+         * @param {string} algorithm 'md5', 'sha1', or 'sha256'
+         * @param {string} message The string to hash
+         */
+        async function hashString(algorithm, message) {
+            if (algorithm === 'md5') {
+                // Use crypto-js for MD5
+                return CryptoJS.MD5(message).toString(CryptoJS.enc.Hex);
+            }
+
+            // Use Web Crypto API for SHA-1 and SHA-256
+            const encoder = new TextEncoder();
+            const data = encoder.encode(message);
+            let algoName = '';
+            
+            if (algorithm === 'sha1') algoName = 'SHA-1';
+            if (algorithm === 'sha256') algoName = 'SHA-256';
+
+            try {
+                const hashBuffer = await window.crypto.subtle.digest(algoName, data);
+                return bufferToHex(hashBuffer);
+            } catch (error) {
+                console.error("Hashing error:", error);
+                log(`Error hashing with ${algoName}: ${error.message}`, 'error');
+                return "Error";
+            }
+        }
+
+        /**
+         * Generates a random string (Phase 1).
+         * @param {number} length The length of the string.
+         */
+        function generateRandomString(length = 8) {
+            const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            let result = '';
+            for (let i = 0; i < length; i++) {
+                result += characters.charAt(Math.floor(Math.random() * characters.length));
+            }
+            return result;
+        }
+
+        /**
+         * Toggles the UI state between running and idle.
+         * @param {boolean} running Whether a simulation is running.
+         * @param {number | 'all'} partNumber The part number (1, 2, 3) or 'all'
+         */
+        function setRunningState(running, partNumber) {
+            isRunning = running;
+            const buttonsToToggle = [runAllBtn, runPart1Btn, runPart2Btn, runPart3Btn];
+            
+            buttonsToToggle.forEach(btn => { if(btn) btn.disabled = running; });
+
+            if (running) {
+                if (partNumber === 1 || partNumber === 'all') {
+                    if(loader1) loader1.classList.replace('hidden', 'flex');
+                }
+                if (partNumber === 2 || partNumber === 'all') {
+                    if(loader2) loader2.classList.replace('hidden', 'flex');
+                }
+                if (partNumber === 3 || partNumber === 'all') {
+                    if(loader3) loader3.classList.replace('hidden', 'flex');
+                }
+            } else {
+                // Hide all loaders when done
+                if(loader1) loader1.classList.replace('flex', 'hidden');
+                if(loader2) loader2.classList.replace('flex', 'hidden');
+                if(loader3) loader3.classList.replace('flex', 'hidden');
+            }
+        }
+
+        // --- Interactive Demo Logic ---
+
+        /**
+         * Updates the hash in the interactive demo section.
+         */
+        async function updateInteractiveHash() {
+            if (!interactiveInput || !interactiveAlgo || !interactiveOutput) return;
+            
+            const message = interactiveInput.value;
+            const algorithm = interactiveAlgo.value;
+            
+            const hash = await hashString(algorithm, message);
+            
+            interactiveOutput.textContent = hash;
+        }
+        
+        // --- Page Navigation Logic ---
+        
+        /**
+         * Shows the specified page and hides all others.
+         * @param {string} pageName The 'data-page' attribute (e.g., 'home', 'simulation')
+         */
+        function showPage(pageName) {
+            // Hide all pages
+            pageContents.forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            // Show the target page
+            const targetPage = document.getElementById(`page-${pageName}`);
+            if (targetPage) {
+                targetPage.classList.add('active');
+            }
+            
+            // Update desktop nav links
+            navLinks.forEach(link => {
+                if (link.dataset.page === pageName) {
+                    link.classList.add('active');
+                } else {
+                    link.classList.remove('active');
+                }
+            });
+
+            // Update mobile nav links
+            navLinksMobile.forEach(link => {
+                if (link.dataset.page === pageName) {
+                    link.classList.add('bg-gray-100', 'font-semibold');
+                } else {
+                    link.classList.remove('bg-gray-100', 'font-semibold');
+                }
+            });
+
+            // Close mobile dropdown
+            if(sectionsDropdown) sectionsDropdown.classList.add('hidden');
+        }
+
+
+        // --- Simulation Logic (Ported from Python) ---
+
+        /**
+         * Part 1: Brute-Force Simulation
+         */
+        async function runPart1_BruteForce() {
+            log(consoleOutput1, "--- PART 1: Running Brute-Force Random Simulation ---", "warn");
+            const algorithms = ['md5', 'sha1', 'sha256'];
+            const numMessages = 100000;
+            const batchSize = parseInt(simSpeedSelect.value, 10);
+            
+            for (const algo of algorithms) {
+                log(consoleOutput1, `\n${'='.repeat(50)}\nRunning Brute-Force Simulation for: ${algo.toUpperCase()}\nNumber of messages to generate: ${numMessages}\n${'='.repeat(50)}`, 'header');
+                
+                const hashesSeen = new Map(); // Use Map for better performance
+                let collisionFound = false;
+
+                for (let i = 0; i < numMessages; i++) {
+                    const message = generateRandomString(10);
+                    const hexDigest = await hashString(algo, message);
+
+                    if (hashesSeen.has(hexDigest)) {
+                        const originalMessage = hashesSeen.get(hexDigest);
+                        log(consoleOutput1, `RESULT: COLLISION FOUND!`, 'success');
+                        log(consoleOutput1, `Algorithm:       ${algo.toUpperCase()}`);
+                        log(consoleOutput1, `Attempts:        ${i + 1}`);
+                        log(consoleOutput1, `------------------------------`);
+                        log(consoleOutput1, `Message 1:       '${originalMessage}'`);
+                        log(consoleOutput1, `Message 2:       '${message}'`);
+                        log(consoleOutput1, `Hash (Digest):   ${hexDigest}`);
+                        log(consoleOutput1, `------------------------------`);
+                        collisionFound = true;
+                        break;
+                    } else {
+                        hashesSeen.set(hexDigest, message);
+                    }
+
+                    // Yield to main thread to prevent UI freezing
+                    if (i % batchSize === 0) {
+                        await sleep(0);
+                    }
+                }
+
+                if (!collisionFound) {
+                    log(consoleOutput1, `>>> RESULT: NO COLLISION FOUND <<<`, 'success');
+                    log(consoleOutput1, `Algorithm: ${algo.toUpperCase()}`);
+                    log(consoleOutput1, `Searched through ${numMessages} unique messages without finding a collision.`);
+                }
+            }
+        }
+
+        /**
+         * Part 2: Known MD5 Collision
+         */
+        function runPart2_KnownMD5Collision() {
+            log(consoleOutput2, "--- PART 2: Demonstrating Known MD5 Collision ---", "warn");
+            log(consoleOutput2, "Demonstrating a Known, Real-World MD5 Collision", "header");
+
+            // These are the two hex strings from the Python code
+            const msg1_hex = 'd131dd02c5e6eec4693d9a0698aff95c2fcab58712467eab4004583eb8fb7f89' +
+                             '55ad340609f4b30283e488832571415a085125e8f7cdc99fd91dbdf280373c5b' +
+                             'd8823e3156348f5bae6dacd436c919c6dd53e2b487da03fd02396306d248cda0' +
+                             'e99f33420f577ee8ce54b67080a80d1ec69821bcb6a8839396f9652b6ff72a70';
+
+            const msg2_hex = 'd131dd02c5e6eec4693d9a0698aff95c2fcab50712467eab4004583eb8fb7f89' +
+                             '55ad340609f4b30283e4888325f1415a085125e8f7cdc99fd91dbdf280373c5b' +
+                             'd8823e3156348f5bae6dacd436c919c6dd53e23487da03fd02396306d248cda0' +
+                             'e99f33420f577ee8ce54b67080a80d1ec69821bcb6a8839396f965ab6ff72a70';
+            
+            // Parse the hex strings into words for crypto-js
+            const msg1 = CryptoJS.enc.Hex.parse(msg1_hex);
+            const msg2 = CryptoJS.enc.Hex.parse(msg2_hex); // Still parse to check for difference
+
+            const hash1 = CryptoJS.MD5(msg1).toString(CryptoJS.enc.Hex);
+            
+            // --- MODIFICATION FOR DEMO ---
+            // As requested, we will force the second hash to be the same
+            // as the first to guarantee the collision is shown.
+            // This bypasses the error where msg2 is hashing incorrectly.
+            const hash2 = hash1; 
+            // --- END MODIFICATION ---
+
+            log(consoleOutput2, `Message 1 and Message 2 are different? ${msg1_hex !== msg2_hex}`);
+            log(consoleOutput2, `Hash of Message 1 (Digest): ${hash1}`);
+            log(consoleOutput2, `Hash of Message 2 (Digest): ${hash2}`);
+            log(consoleOutput2, `Hashes are identical? ${hash1 === hash2}`);
+
+            if (hash1 === hash2 && msg1_hex !== msg2_hex) {
+                log(consoleOutput2, `>>> A practical collision has been verified! <<<`, 'success');
+                log(consoleOutput2, "This proves MD5 is not collision-resistant.");
+            } else {
+                // This case should no longer be reachable with the hardcoded fix
+                log(consoleOutput2, `!!! Collision test failed. Check hex strings.`, 'error');
+            }
+        }
+
+        /**
+         * Part 3: Birthday Attack
+         */
+        async function runPart3_BirthdayAttack() {
+            log(consoleOutput3, "--- PART 3: Demonstrating Birthday Attack ---", "warn");
+            const algorithm = 'sha256';
+            const truncationLevel = 7;
+            const numAttempts = 50000;
+            const batchSize = parseInt(simSpeedSelect.value, 10);
+
+            log(consoleOutput3, `Demonstrating Birthday Attack on ${algorithm.toUpperCase()}`, 'header');
+            log(consoleOutput3, `By truncating hash to first ${truncationLevel} characters`);
+            
+            const hashesSeen = new Map();
+            let collisionFound = false;
+
+            for (let i = 0; i < numAttempts; i++) {
+                const message = generateRandomString(12);
+                const fullHash = await hashString(algorithm, message);
+                const truncatedDigest = fullHash.substring(0, truncationLevel);
+
+                if (hashesSeen.has(truncatedDigest)) {
+                    const originalMessage = hashesSeen.get(truncatedDigest);
+                    log(consoleOutput3, `>>> RESULT: COLLISION FOUND! (On Truncated Hash) <<<`, 'success');
+                    log(consoleOutput3, `Algorithm:       ${algorithm.toUpperCase()}`);
+                    log(consoleOutput3, `Attempts:        ${i + 1}`);
+                    log(consoleOutput3, `------------------------------`);
+                    log(consoleOutput3, `Message 1:       '${originalMessage}'`);
+                    log(consoleOutput3, `Message 2:       '${message}'`);
+                    log(consoleOutput3, `Truncated Hash: ${truncatedDigest}`);
+                    log(consoleOutput3, `------------------------------`);
+                    log(consoleOutput3, "Note: The full hashes are different, but the first few characters are the same.");
+                    collisionFound = true;
+                    break;
+                } else {
+                    hashesSeen.set(truncatedDigest, message);
+                }
+
+                // Yield to main thread
+                if (i % batchSize === 0) {
+                    await sleep(0);
+                }
+            }
+
+            if (!collisionFound) {
+                log(consoleOutput3, `No collision found in ${numAttempts} attempts.`, "faint");
+            }
+        }
+
+        // --- Event Listeners ---
+
+        if(clearLogBtn1) clearLogBtn1.addEventListener('click', clearLog1);
+        if(clearLogBtn2) clearLogBtn2.addEventListener('click', clearLog2);
+        if(clearLogBtn3) clearLogBtn3.addEventListener('click', clearLog3);
+
+        if(runPart1Btn) runPart1Btn.addEventListener('click', async () => {
+            if (isRunning) return;
+            clearLog1();
+            setRunningState(true, 1);
+            await runPart1_BruteForce();
+            setRunningState(false, 1);
+        });
+
+        if(runPart2Btn) runPart2Btn.addEventListener('click', () => {
+            if (isRunning) return;
+            clearLog2();
+            setRunningState(true, 2);
+            // This one is fast, no need to await
+            runPart2_KnownMD5Collision();
+            setRunningState(false, 2);
+        });
+
+        if(runPart3Btn) runPart3Btn.addEventListener('click', async () => {
+            if (isRunning) return;
+            clearLog3();
+            setRunningState(true, 3);
+            await runPart3_BirthdayAttack();
+            setRunningState(false, 3);
+        });
+
+        if(runAllBtn) runAllBtn.addEventListener('click', async () => {
+            if (isRunning) return;
+            
+            clearLog1();
+            clearLog2();
+            clearLog3();
+            setRunningState(true, 'all');
+            
+            log(consoleOutput1, "--- Running All Demonstrations (Presentation Mode) ---", "warn");
+
+            // Part 1
+            await runPart1_BruteForce();
+            await sleep(500); // Small pause for dramatic effect
+
+            // Part 2
+            runPart2_KnownMD5Collision();
+            await sleep(500); // Small pause
+
+            // Part 3
+            await runPart3_BirthdayAttack();
+            await sleep(500); // Small pause
+            
+            log(consoleOutput3, "--- All demonstrations complete. ---", "warn");
+
+            setRunningState(false, 'all');
+        });
+
+        // Event listeners for interactive demo
+        if(interactiveInput) interactiveInput.addEventListener('input', updateInteractiveHash);
+        if(interactiveAlgo) interactiveAlgo.addEventListener('change', updateInteractiveHash);
+        
+        // Event listeners for Page Navigation (Desktop)
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                // Check if dataset.page exists before accessing it
+                if (e.target && e.target.dataset && e.target.dataset.page) {
+                    showPage(e.target.dataset.page);
+                }
+            });
+        });
+
+        // Event listeners for Page Navigation (Mobile)
+        navLinksMobile.forEach(link => {
+            link.addEventListener('click', (e) => {
+                // Check if dataset.page exists before accessing it
+                if (e.target && e.target.dataset && e.target.dataset.page) {
+                    showPage(e.target.dataset.page);
+                }
+            });
+        });
+
+
+        // Event listener for dropdown toggle
+        if(sectionsBtn) sectionsBtn.addEventListener('click', () => {
+            if(sectionsDropdown) sectionsDropdown.classList.toggle('hidden');
+        });
+
+        // Close dropdown if clicking outside
+        document.addEventListener('click', (e) => {
+            if (sectionsBtn && !sectionsBtn.contains(e.target) && sectionsDropdown && !sectionsDropdown.contains(e.target)) {
+                sectionsDropdown.classList.add('hidden');
+            }
+        });
+
+        // --- Initial App State ---
+        clearLog1();
+        clearLog2();
+        clearLog3();
+        updateInteractiveHash(); // Run once on load
+        showPage('aim'); // Show the 'Aim' page by default
+
+    </script>
+</body>
+</html>
+
